@@ -1,5 +1,5 @@
 # AI-Based Adaptive Traffic Management System
-**Team ADR Labs · Smart India Hackathon 2025 · PS 25050 — Smart Traffic Management System for Urban Congestion**
+**Smart Traffic Management System for Urban Congestion**| Developed by : "Amit Raj"
 
 A working end-to-end prototype of the pipeline in the idea deck: perception → prediction → RL decision engine →
 simulation/validation → control API + operator dashboard.
