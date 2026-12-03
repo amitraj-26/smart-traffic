@@ -1,0 +1,102 @@
+{
+  "light-balanced": {
+    "fixed_time": {
+      "travel_time_s": 44.55,
+      "travel_time_sd": 0.28,
+      "wait_per_vehicle_s": 20.53,
+      "throughput_per_hr": 2824.7,
+      "unfinished_vehicles": 0
+    },
+    "actuated": {
+      "travel_time_s": 38.06,
+      "travel_time_sd": 0.3,
+      "wait_per_vehicle_s": 14.04,
+      "throughput_per_hr": 2840.5,
+      "unfinished_vehicles": 0
+    },
+    "rl_dqn": {
+      "travel_time_s": 37.7,
+      "travel_time_sd": 0.4,
+      "wait_per_vehicle_s": 13.72,
+      "throughput_per_hr": 2840.8,
+      "unfinished_vehicles": 0
+    },
+    "rl_vs_fixed_pct": 15.4,
+    "rl_vs_actuated_pct": 0.9
+  },
+  "medium-rush": {
+    "fixed_time": {
+      "travel_time_s": 53.36,
+      "travel_time_sd": 1.56,
+      "wait_per_vehicle_s": 29.39,
+      "throughput_per_hr": 3655.1,
+      "unfinished_vehicles": 0
+    },
+    "actuated": {
+      "travel_time_s": 40.47,
+      "travel_time_sd": 0.56,
+      "wait_per_vehicle_s": 16.51,
+      "throughput_per_hr": 3681.2,
+      "unfinished_vehicles": 0
+    },
+    "rl_dqn": {
+      "travel_time_s": 40.33,
+      "travel_time_sd": 0.55,
+      "wait_per_vehicle_s": 16.36,
+      "throughput_per_hr": 3661.9,
+      "unfinished_vehicles": 0
+    },
+    "rl_vs_fixed_pct": 24.4,
+    "rl_vs_actuated_pct": 0.3
+  },
+  "heavy-rush": {
+    "fixed_time": {
+      "travel_time_s": 93.96,
+      "travel_time_sd": 5.61,
+      "wait_per_vehicle_s": 69.97,
+      "throughput_per_hr": 4370.6,
+      "unfinished_vehicles": 0
+    },
+    "actuated": {
+      "travel_time_s": 46.91,
+      "travel_time_sd": 1.25,
+      "wait_per_vehicle_s": 22.85,
+      "throughput_per_hr": 4537.8,
+      "unfinished_vehicles": 0
+    },
+    "rl_dqn": {
+      "travel_time_s": 46.15,
+      "travel_time_sd": 0.75,
+      "wait_per_vehicle_s": 22.13,
+      "throughput_per_hr": 4534.8,
+      "unfinished_vehicles": 0
+    },
+    "rl_vs_fixed_pct": 50.9,
+    "rl_vs_actuated_pct": 1.6
+  },
+  "heavy-balanced": {
+    "fixed_time": {
+      "travel_time_s": 52.52,
+      "travel_time_sd": 1.09,
+      "wait_per_vehicle_s": 28.5,
+      "throughput_per_hr": 4493.5,
+      "unfinished_vehicles": 0
+    },
+    "actuated": {
+      "travel_time_s": 46.79,
+      "travel_time_sd": 1.18,
+      "wait_per_vehicle_s": 22.78,
+      "throughput_per_hr": 4520.5,
+      "unfinished_vehicles": 0
+    },
+    "rl_dqn": {
+      "travel_time_s": 46.61,
+      "travel_time_sd": 0.91,
+      "wait_per_vehicle_s": 22.59,
+      "throughput_per_hr": 4505.4,
+      "unfinished_vehicles": 0
+    },
+    "rl_vs_fixed_pct": 11.3,
+    "rl_vs_actuated_pct": 0.4
+  }
+}

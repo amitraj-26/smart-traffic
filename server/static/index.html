@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adaptive Traffic Control · ADR Labs</title>
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#fff; --ink:#14181f; --mute:#667085; --line:#e3e6eb;
+  --road:#3b4252; --lane:#d8dee9; --green:#22a559; --amber:#f0a500; --red:#e0483e; --accent:#2563eb;
+  --veh:#5b8def; --veh-amb:#e0483e; --ok:#16794c; --warn:#b54708;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1218; --panel:#171b23; --ink:#e8ebf0; --mute:#8b94a4; --line:#262c38;
+  --road:#2a303c; --lane:#4a5263; --accent:#6ea0ff; --veh:#7aa2ff; --ok:#4cc38a; --warn:#f0a53a;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:17px;margin:0;font-weight:650}
+h1 small{color:var(--mute);font-weight:400;margin-left:8px}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;padding:16px 20px;max-width:1400px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:12px 16px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 10px;font-weight:600}
+canvas{width:100%;display:block;border-radius:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);padding:6px 12px;cursor:pointer;font:inherit}
+.seg button.on{background:var(--accent);color:#fff}
+button.b{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:4px 9px;cursor:pointer;font:inherit;font-size:12px}
+button.b:hover{border-color:var(--accent)}
+button.b.warn{color:var(--red)}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.kpi .v{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--mute);font-size:12px}
+.good{color:var(--ok)} .bad{color:var(--red)}
+.nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.node{border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px}
+.node b{font-size:13px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}
+.pill{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--line);color:var(--mute)}
+.pill.on{background:var(--amber);color:#000}
+ul{list-style:none;margin:0;padding:0}
+li{padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+li:last-child{border:0}
+li .t{color:var(--mute);font-variant-numeric:tabular-nums;margin-right:6px}
+table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+td,th{padding:3px 6px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+select{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Adaptive Traffic Control<small>ADR Labs · SIH 2025 · PS 25050</small></h1>
+  <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+    <span id="clock" class="pill" style="font-size:13px">t = 0:00</span>
+    <div class="seg" id="modes"></div>
+    <div class="seg" id="speeds"></div>
+  </div>
+</header>
+<main>
+  <section style="display:grid;gap:16px;align-content:start">
+    <div class="card"><h2>Live network</h2><canvas id="map" width="900" height="560"></canvas>
+      <div class="legend"><span><i style="background:var(--veh)"></i>vehicle</span><span><i style="background:var(--veh-amb)"></i>ambulance</span>
+      <span><i style="background:var(--green)"></i>green</span><span><i style="background:var(--amber)"></i>yellow</span><span><i style="background:var(--red)"></i>red</span></div></div>
+    <div class="card"><h2>Average wait per vehicle (s) — AI vs fixed-time twin</h2><canvas id="chart" width="900" height="200"></canvas>
+      <div class="legend"><span><i style="background:var(--accent)"></i>active controller</span><span><i style="background:var(--mute)"></i>fixed-time baseline (same arrivals)</span></div></div>
+    <div class="card"><h2>Intersection controls</h2><div class="nodes" id="nodes"></div></div>
+  </section>
+  <aside style="display:grid;gap:16px;align-content:start">
+    <div class="card"><h2>Performance</h2><div class="kpis" id="kpis"></div></div>
+    <div class="card"><h2>Alerts</h2><ul id="alerts"><li style="color:var(--mute)">No alerts</li></ul></div>
+    <div class="card"><h2>Forecast · arrivals next 5 / 15 min (veh/min)</h2><div id="fc" style="color:var(--mute)">Collecting 15 min of history…</div></div>
+    <div class="card"><h2>Event log</h2><ul id="events"></ul></div>
+    <div class="card"><h2>Scenario</h2>
+      <div class="row">
+        <label>Demand <select id="demand"><option value="0.09">light</option><option value="0.13" selected>medium</option><option value="0.16">heavy</option></select></label>
+        <label>Pattern <select id="profile"><option value="rush">rush hour</option><option value="balanced">balanced</option></select></label>
+        <button class="b" id="apply">Restart</button>
+      </div>
+      <div style="margin-top:10px;font-size:12px;color:var(--mute)">Signal plan API: <a href="/api/signal-timings/0" target="_blank">/api/signal-timings/0</a> · <a href="/docs" target="_blank">OpenAPI docs</a></div>
+    </div>
+  </aside>
+</main>
+<script>
+const $=s=>document.querySelector(s), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+let S=null, built=false;
+const NAMES={fixed:'Fixed-time',actuated:'Actuated',rl:'AI (RL)'};
+const fmt=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+
+function build(){
+  $('#modes').innerHTML=S.modes.map(m=>`<button data-m="${m}">${NAMES[m]||m}</button>`).join('');
+  $('#modes').onclick=e=>{if(e.target.dataset.m)post('/api/controller',{mode:e.target.dataset.m})};
+  $('#speeds').innerHTML=[[0,'⏸'],[1,'1×'],[2,'2×'],[6,'6×']].map(([v,l])=>`<button data-s="${v}">${l}</button>`).join('');
+  $('#speeds').onclick=e=>{if(e.target.dataset.s!==undefined)post('/api/speed',{speed:+e.target.dataset.s})};
+  $('#nodes').innerHTML=S.nodes.map(n=>`<div class="node" id="n${n.id}"><b>Intersection ${n.id}</b> <span class="pill" id="ns${n.id}"></span>
+    <div class="row"><button class="b" onclick="ov(${n.id},0)">Hold N/S</button><button class="b" onclick="ov(${n.id},1)">Hold E/W</button><button class="b" onclick="fetch('/api/override/${n.id}',{method:'DELETE'})">Auto</button></div>
+    <div class="row"><select id="ap${n.id}"><option>N</option><option>S</option><option>E</option><option>W</option></select>
+    <button class="b warn" onclick="post('/api/emergency',{node:${n.id},approach:$('#ap${n.id}').value})">🚑 Ambulance</button>
+    <button class="b" onclick="post('/api/incident',{node:${n.id},approach:$('#ap${n.id}').value,duration_s:240})">Simulate blockage</button></div></div>`).join('');
+  built=true;
+}
+window.ov=(n,p)=>post('/api/override',{node:n,phase:p,duration_s:60});
+$('#apply').onclick=()=>post('/api/reset',{seed:Math.floor(Math.random()*1e4),demand:+$('#demand').value,profile:$('#profile').value});
+
+function drawMap(){
+  const c=$('#map'),g=c.getContext('2d'),W=c.width,H=c.height;
+  g.clearRect(0,0,W,H);
+  const R=S.rows,C=S.cols,cw=W/C,ch=H/R,rw=34;
+  const road=css('--road'),lane=css('--lane');
+  // roads
+  g.fillStyle=road;
+  for(let r=0;r<R;r++)g.fillRect(0,(r+.5)*ch-rw/2,W,rw);
+  for(let k=0;k<C;k++)g.fillRect((k+.5)*cw-rw/2,0,rw,H);
+  g.strokeStyle=lane;g.setLineDash([10,10]);g.lineWidth=1.5;
+  for(let r=0;r<R;r++){g.beginPath();g.moveTo(0,(r+.5)*ch);g.lineTo(W,(r+.5)*ch);g.stroke()}
+  for(let k=0;k<C;k++){g.beginPath();g.moveTo((k+.5)*cw,0);g.lineTo((k+.5)*cw,H);g.stroke()}
+  g.setLineDash([]);
+  for(const n of S.nodes){
+    const x=(n.col+.5)*cw,y=(n.row+.5)*ch;
+    g.fillStyle=road;g.fillRect(x-rw/2,y-rw/2,rw,rw);
+    const amb=n.emergency,blk=n.blocked;
+    const sig=ax=>{ // axis 0=NS 1=EW
+      if(n.phase===ax)return n.yellow?css('--amber'):css('--green');
+      return n.yellow&&true?css('--red'):css('--red');};
+    // approach stubs: vehicles queue away from the stop line
+    const A={N:[0,-1],S:[0,1],E:[1,0],W:[-1,0]};
+    for(const a of Object.keys(A)){
+      const [dx,dy]=A[a], ax=(a==='N'||a==='S')?0:1;
+      const q=n.queues[a], sx=x+dx*(rw/2+6), sy=y+dy*(rw/2+6);
+      const lat=(ax===0?-1:1)*(rw/4)*(a==='N'||a==='W'?-1:1)*(ax===0?-1:1);
+      // vehicles
+      const shown=Math.min(q,22);
+      for(let i=0;i<shown;i++){
+        const px=sx+dx*(i*13)+(dy!==0?(a==='N'?-rw/4:rw/4):0), py=sy+dy*(i*13)+(dx!==0?(a==='W'?rw/4:-rw/4):0);
+        g.fillStyle=(i===0&&amb.includes(a))?css('--veh-amb'):css('--veh');
+        g.fillRect(px-(dy!==0?5:5),py-(dx!==0?5:5),dy!==0?10:9,dx!==0?10:9);
+      }
+      if(q>22){g.fillStyle=css('--ink');g.font='11px system-ui';g.fillText('+'+(q-22),sx+dx*(22*13+8)-8,sy+dy*(22*13+8)+4)}
+      if(amb.includes(a)){g.fillStyle=css('--veh-amb');g.font='bold 14px system-ui';g.fillText('🚑',sx+dx*12-8,sy+dy*12+5)}
+      // signal head
+      const hx=x+dx*(rw/2+2)+(dy!==0?(a==='N'?rw/2+4:-rw/2-4):0), hy=y+dy*(rw/2+2)+(dx!==0?(a==='W'?-rw/2-4:rw/2+4):0);
+      g.fillStyle=sig(ax);g.beginPath();g.arc(hx,hy,5,0,7);g.fill();
+      if(blk.includes(a)){g.strokeStyle=css('--red');g.lineWidth=3;g.beginPath();g.moveTo(sx-8,sy-8);g.lineTo(sx+8,sy+8);g.moveTo(sx+8,sy-8);g.lineTo(sx-8,sy+8);g.stroke();g.lineWidth=1}
+    }
+    g.fillStyle=css('--mute');g.font='600 12px system-ui';g.fillText('I'+n.id,x+rw/2+4,y-rw/2-4);
+  }
+}
+function drawChart(){
+  const c=$('#chart'),g=c.getContext('2d'),W=c.width,H=c.height;g.clearRect(0,0,W,H);
+  const s=S.series; if(s.length<2){g.fillStyle=css('--mute');g.font='13px system-ui';g.fillText('Collecting data…',12,24);return}
+  const mx=Math.max(...s.flatMap(p=>[p[1],p[2]]),5)*1.1, pad=28;
+  const X=i=>pad+(W-pad-8)*i/(s.length-1), Y=v=>H-pad-(H-pad-10)*v/mx;
+  g.strokeStyle=css('--line');g.fillStyle=css('--mute');g.font='11px system-ui';
+  for(let k=0;k<=4;k++){const v=mx*k/4,y=Y(v);g.beginPath();g.moveTo(pad,y);g.lineTo(W-8,y);g.stroke();g.fillText(v.toFixed(0),2,y+4)}
+  const line=(idx,col)=>{g.strokeStyle=col;g.lineWidth=2;g.beginPath();s.forEach((p,i)=>i?g.lineTo(X(i),Y(p[idx])):g.moveTo(X(i),Y(p[idx])));g.stroke()};
+  line(2,css('--mute'));line(1,css('--accent'));
+}
+function kpis(){
+  const k=S.kpi,imp=k.improvement_pct;
+  const card=(v,l,cls='')=>`<div class="kpi"><div class="v ${cls}">${v}</div><div class="l">${l}</div></div>`;
+  $('#kpis').innerHTML=
+    card(imp==null?'—':(imp>=0?'−':'+')+Math.abs(imp)+'%','wait vs fixed-time',imp==null?'':imp>=0?'good':'bad')+
+    card(k.avg_wait_s+' s','avg wait / vehicle (active)')+
+    card(k.queued_now,'vehicles queued now (baseline '+k.baseline_queued_now+')')+
+    card(k.completed+' / '+k.spawned,'trips completed / entered');
+}
+function nodes(){
+  for(const n of S.nodes){
+    const el=$('#ns'+n.id);
+    const st=n.override?`override ${n.override.remaining_s}s`:n.preempted?'EMERGENCY':(n.phase===0?'N/S green':'E/W green');
+    el.textContent=st;el.className='pill'+(n.override||n.preempted?' on':'');
+  }
+}
+function lists(){
+  $('#alerts').innerHTML=S.alerts.length?S.alerts.map(a=>`<li><span class="t">${fmt(a.t)}</span><b style="color:var(--warn)">⚠</b> ${a.msg}</li>`).join(''):'<li style="color:var(--mute)">No alerts</li>';
+  $('#events').innerHTML=S.events.map(a=>`<li><span class="t">${fmt(a.t)}</span>${a.msg}</li>`).join('')||'<li style="color:var(--mute)">—</li>';
+}
+async function forecast(){
+  const f=await (await fetch('/api/forecast')).json();
+  if(!f.ready){$('#fc').textContent='Collecting 15 min of history…';return}
+  let h='<table><tr><th></th>'+['N','S','E','W'].map(a=>`<th>${a}</th>`).join('')+'</tr>';
+  for(const n of f.nodes)h+=`<tr><td>I${n.node}</td>`+['N','S','E','W'].map(a=>`<td>${n[a]['5min']??'–'} / ${n[a]['15min']??'–'}</td>`).join('')+'</tr>';
+  $('#fc').innerHTML=h+'</table>';
+}
+async function tick(){
+  try{
+    S=await (await fetch('/api/state')).json();
+    if(!built)build();
+    $('#clock').textContent='t = '+fmt(S.t);
+    document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
+    document.querySelectorAll('#speeds button').forEach(b=>b.classList.toggle('on',+b.dataset.s===(S.running?S.speed:0)));
+    drawMap();drawChart();kpis();nodes();lists();
+  }catch(e){}
+}
+setInterval(tick,300);setInterval(forecast,5000);tick();forecast();
+</script>
+</body>
+</html>
